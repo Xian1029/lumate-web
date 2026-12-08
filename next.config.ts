@@ -20,6 +20,7 @@ const securityHeaders = [
       "font-src 'self' data:",
       `connect-src 'self' ${API_URL.replace(/\/api$/, "")}${process.env.NODE_ENV === "development" ? " http://localhost:* ws://localhost:*" : ""}`,
       "frame-ancestors 'none'",
+      "frame-src 'self' http://127.0.0.1:4320 http://localhost:4320",
     ].join("; "),
   },
 ];

@@ -3,7 +3,7 @@ import { buildErrorPatternRadar, buildMasteryTimelinePoints, buildWrongAnswerFoc
 import type { MasterySnapshot, WrongAnswer } from "@/lib/api";
 
 const wrong = (category: string): WrongAnswer => ({
-  id: category, problem_id: category, question: "题目", question_type: "mc", options: null,
+  id: category, problem_id: category, content_node_id: null, wrong_attempt_count: 1, question: "题目", question_type: "mc", options: null,
   user_answer: "A", correct_answer: "B", explanation: null, error_category: category,
   diagnosis: null, error_detail: null, knowledge_points: ["数轴"], review_count: 0, mastered: false,
 });

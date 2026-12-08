@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { useParams, useRouter } from "next/navigation";
+import { useParams, useRouter, useSearchParams } from "next/navigation";
 import { useWorkspaceStore } from "@/store/workspace";
 import { extractQuiz } from "@/lib/api";
 import { ChapterHeader } from "@/components/course/chapter-header";
@@ -20,10 +20,12 @@ import { StatsRow } from "./_components/stats-row";
 import { PracticePanel } from "./_components/practice-panel";
 import { GraphPanel } from "./_components/graph-panel";
 import { getContentNodeMaterialKey, getPreferredLearningNode, isPracticeEligibleContentNode, isSourceOnlyContentNode, isStudyEligibleContentNode } from "@/lib/content-tree";
+import { StudioResources } from "@/components/course/studio-resources";
 
 export default function UnitPage() {
   const params = useParams();
   const router = useRouter();
+  const searchParams = useSearchParams();
   const courseId = params.id as string;
   const nodeId = params.nodeId as string;
   const t = useT();
@@ -103,6 +105,7 @@ export default function UnitPage() {
       />
 
       <main className="mx-auto max-w-6xl space-y-7 px-4 py-7 sm:px-6 sm:py-9">
+        <StudioResources key={nodeId} courseId={courseId} chapterId={nodeId} learningTaskId={searchParams.get("studio_task")} />
         <UnitNavigation courseId={courseId} nodePath={nodePath} parentNode={parentNode} siblingNodes={siblingNodes} focusTerms={focusTerms} wrongAnswerCount={wrongAnswers.length} reviewItemCount={reviewItems.length} t={t} tf={tf} />
 
         <SubsectionsNav

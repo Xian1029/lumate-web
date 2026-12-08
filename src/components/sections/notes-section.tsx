@@ -7,6 +7,8 @@ import { ArrowRight, BookOpen, Sparkles, X } from "lucide-react";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
+import { pdfStudioChapter, type PdfStudioAnchor } from "@/lib/pdf-studio-anchor";
+import { PdfInteractiveThought } from "@/components/course/pdf-interactive-thought";
 import { PdfAnswer } from "@/components/ai-pdf-reader/pdf-answer";
 import { MarkdownRenderer } from "@/components/shared/markdown-renderer";
 import { useCourseStore } from "@/store/course";
@@ -50,7 +52,7 @@ function cleanPdfSelection(value: string) {
     .slice(0, 2400);
 }
 
-function PdfStudyReader({ url, courseId, jobId, nodeId, initialPage = 1, onPageSaved }: { url: string; courseId: string; jobId: string; nodeId?: string; initialPage?: number; onPageSaved?: () => void }) {
+function PdfStudyReader({ url, courseId, jobId, nodeId, initialPage = 1, onPageSaved, anchors = [], filename = "" }: { anchors?: PdfStudioAnchor[]; filename?: string; url: string; courseId: string; jobId: string; nodeId?: string; initialPage?: number; onPageSaved?: () => void }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const textRef = useRef<HTMLDivElement>(null);
   const abortRef = useRef<AbortController | null>(null);
@@ -315,7 +317,7 @@ function PdfStudyReader({ url, courseId, jobId, nodeId, initialPage = 1, onPageS
       <p className="mt-3 rounded-lg bg-muted/60 px-3 py-2 text-xs text-muted-foreground">{status}</p>
       <label htmlFor="pdf-selected-text" className="mt-4 block text-xs font-semibold">精选知识（可编辑）</label>
       <textarea id="pdf-selected-text" aria-label="选中文段，可编辑" value={selected} maxLength={2400} disabled={isGenerating} onChange={(event) => { setSelected(event.target.value); setAnswer(""); setSourceLabel(""); }} placeholder="拖选课本正文后，可在这里修改文字" className="mt-2 min-h-28 w-full resize-y rounded-xl border border-border bg-muted/40 p-3 text-[15px] leading-7 outline-none transition focus:border-brand/50 focus-visible:ring-2 focus-visible:ring-brand/20 disabled:opacity-70" />
-      <p className="mt-1 text-right text-xs text-muted-foreground">{selected.length} / 2400 字</p>
+      <PdfInteractiveThought courseId={courseId} chapterId={pageNumber === confirmedPage && nodeId ? nodeId : pdfStudioChapter(anchors,filename,pageNumber) || (nodeId && pageNumber === initialPage ? nodeId : null)} page={pageNumber} quote={selected} /><p className="mt-1 text-right text-xs text-muted-foreground">{selected.length} / 2400 字</p>
       <label htmlFor="pdf-reader-question" className="mt-3 block text-xs font-semibold">想重点了解什么（选填）</label>
       <textarea id="pdf-reader-question" aria-label="精读追问" value={question} maxLength={800} disabled={isGenerating} onChange={(event) => setQuestion(event.target.value)} placeholder="例如：为什么需要引入负数？" className="mt-2 min-h-20 w-full resize-y rounded-xl border border-border bg-background p-3 text-[15px] leading-7 outline-none focus:border-brand/50 focus-visible:ring-2 focus-visible:ring-brand/20 disabled:opacity-70" />
       <div className="mt-3 flex items-center gap-2"><Button size="sm" disabled={!selected.trim() || isGenerating} onClick={() => void explain()}>{isGenerating ? "正在精读…" : answer ? "继续追问" : "详细解读"}</Button><Button size="sm" variant="ghost" disabled={!selected && !answer && !question && !isGenerating} onClick={clearReading}>清除</Button></div>
@@ -1157,6 +1159,8 @@ export function NotesSection({
           courseId={courseId}
           jobId={sourcePreview.jobId}
           nodeId={sourcePreview.nodeId}
+          filename={sourcePreview.name}
+          anchors={contentNodes.filter(n => isStudyEligibleContentNode(n) && !n.children?.length).map(n => ({id:n.id,file:n.source_file || "",pages:n.metadata?.source_pages || []}))}
           initialPage={sourcePreview.page ?? 1}
           onPageSaved={() => void fetchContentTree(courseId)}
         /> : /\.(?:pptx?|docx?)$/i.test(sourcePreview.name)

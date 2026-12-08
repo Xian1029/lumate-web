@@ -1,0 +1,4 @@
+import { describe, it, expect } from 'vitest';
+import { validStudioContext, studioCourseHref } from './studio-return';
+const c={launchId:'11111111-1111-4111-8111-111111111111',courseId:'22222222-2222-4222-8222-222222222222',chapterId:'33333333-3333-4333-8333-333333333333'};
+describe('studio return',()=>{it('returns to the actual course node route with the launch context',()=>{expect(validStudioContext(c)).toBe(true);expect(studioCourseHref(c)).toBe(`/course/${c.courseId}?node=${c.chapterId}&studio_launch=${c.launchId}`);expect(studioCourseHref(c)).not.toContain('/unit/')});it('rejects arbitrary URL and incomplete storage values',()=>{expect(validStudioContext({...c,courseId:'https://example.com'})).toBe(false);expect(validStudioContext(null)).toBe(false);expect(validStudioContext({launchId:c.launchId})).toBe(false)})});

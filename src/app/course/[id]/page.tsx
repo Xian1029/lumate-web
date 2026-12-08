@@ -26,7 +26,9 @@ import { SyncSettingsPanel } from "@/components/course/sync-settings-panel";
 import { EmptyMaterialsPrompt } from "@/components/course/empty-materials-prompt";
 import { findNodeById, isAssessmentOnlyCourse, isLearnableContentNode, isPracticeEligibleContentNode } from "@/lib/content-tree";
 import { CoursePlanStatus } from "@/components/learning-plans/course-plan-status";
+import { StudioResources } from "@/components/course/studio-resources";
 import { buildLayoutFromMode } from "@/lib/block-system/templates";
+import { resolveStudioChapterId } from "@/lib/studio-chapter-selection";
 
 type ResumeContext = {
   contentNodeId: string | null;
@@ -43,6 +45,7 @@ export default function CoursePage() {
   const [searchOpen, setSearchOpen] = useState(false);
   const [planDrawerOpen, setPlanDrawerOpen] = useState(false);
   const [resumeContext, setResumeContext] = useState<ResumeContext | null>(null);
+  const [initializedStudioNodeRequest, setInitializedStudioNodeRequest] = useState<string | null>(null);
   const notesDrawerOpen = useWorkspaceStore((s) => s.notesDrawerOpen);
   const setNotesDrawerOpen = useWorkspaceStore((s) => s.setNotesDrawerOpen);
   const setSelectedNodeId = useWorkspaceStore((s) => s.setSelectedNodeId);
@@ -56,6 +59,14 @@ export default function CoursePage() {
   const requestedNodeId = searchParams.get("node");
   const requestedModule = searchParams.get("module");
   const isGuidedPlanSession = searchParams.get("guided") === "1";
+  const requestedContentNodeId = findNodeById(contentTree, requestedNodeId)?.id ?? null;
+  const selectedNodeExistsInCourse = Boolean(findNodeById(contentTree, selectedNodeId));
+  const studioChapterId = resolveStudioChapterId({
+    requestedNodeId: requestedContentNodeId,
+    initializedRequestId: initializedStudioNodeRequest,
+    selectedNodeId,
+    selectedNodeIsInCourse: selectedNodeExistsInCourse,
+  });
 
   useEffect(() => {
     const key = `lumate:last-learning:${courseId}`;
@@ -71,12 +82,22 @@ export default function CoursePage() {
   }, [courseId]);
 
   useEffect(() => {
+    if (!requestedNodeId) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- reset the initial deep-link marker when the URL drops `node`.
+      setInitializedStudioNodeRequest(null);
+    }
+    if (requestedNodeId && initializedStudioNodeRequest === requestedNodeId) return;
     const resumeNodeId = requestedNodeId || resumeContext?.contentNodeId;
     if (!resumeNodeId || contentTree.length === 0 || !blocksInitialized) return;
     const requestedNode = findNodeById(contentTree, resumeNodeId);
     if (!requestedNode || !isLearnableContentNode(requestedNode)) return;
 
     setSelectedNodeId(requestedNode.id);
+    if (requestedNodeId) {
+      // Mark the one-time deep link as applied so later section selections can
+      // take precedence over the unchanged `?node=` query parameter.
+      setInitializedStudioNodeRequest(requestedNode.id);
+    }
     const targetModule = (requestedModule ?? resumeContext?.targetModule ?? "CONTENT").toUpperCase();
     const targetBlockType = targetModule === "NOTE" ? "notes" : targetModule === "PRACTICE" ? "quiz" : targetModule === "REVIEW" ? "review" : null;
     const hasTargetBlock = targetBlockType
@@ -92,7 +113,7 @@ export default function CoursePage() {
       });
     });
     return () => window.cancelAnimationFrame(frame);
-  }, [blocks, blocksInitialized, contentTree, requestedModule, requestedNodeId, resumeContext, setNotesDrawerOpen, setSelectedNodeId]);
+  }, [blocks, blocksInitialized, contentTree, initializedStudioNodeRequest, requestedModule, requestedNodeId, resumeContext, setNotesDrawerOpen, setSelectedNodeId]);
 
   useEffect(() => {
     if (!isAssessmentOnlyCourse(contentTree) || requestedNodeId || resumeContext?.contentNodeId) return;
@@ -174,6 +195,11 @@ export default function CoursePage() {
         ) : null}
         <ErrorBoundary section="workspace">
           <CoursePlanStatus courseId={courseId} />
+          {studioChapterId && contentTree.length > 0 ? (
+            <StudioResources key={studioChapterId} courseId={courseId}
+              chapterId={studioChapterId}
+              learningTaskId={searchParams.get("studio_task")} />
+          ) : null}
           {!blocksInitialized ? (
             <div
               role="status"

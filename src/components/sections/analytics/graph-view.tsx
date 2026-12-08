@@ -1,6 +1,6 @@
 "use client";
 
-import { startTransition, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { startTransition, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useT } from "@/lib/i18n-context";
 import {
   getKnowledgeGraph,
@@ -14,6 +14,8 @@ import { Button } from "@/components/ui/button";
 import { useWorkspaceStore } from "@/store/workspace";
 import { useCourseStore } from "@/store/course";
 import { LearningPathView } from "./learning-path-view";
+import { graphDetailPosition } from "@/lib/graph-detail-position";
+import { StudioLearningEvidence } from "@/components/course/studio-learning-evidence";
 import {
   WIDTH,
   HEIGHT,
@@ -179,26 +181,31 @@ export function GraphView({ courseId, focusTerms, activeMaterialId }: GraphViewP
     ? nodes.find((node) => node.id === contextualNodeId) ?? null
     : nodes.find((node) => node.id === selectedId) ?? null;
 
-  // Keep the relationship card in the same coordinate system as the graph
-  // canvas. A fixed bottom-left panel made a click on a lower node look like
-  // it had no effect until the learner scrolled back to the top. The card now
-  // follows the selected node and flips above it when the node is near the
-  // bottom edge, so the explanation is always adjacent to what was clicked.
-  const selectedDetailLayout = useMemo(() => {
-    if (!selected) return null;
-    const width = Math.min(340, Math.max(240, canvasBounds.width - 24));
-    const halfWidth = width / 2;
-    const left = Math.min(
-      Math.max(selected.x, halfWidth + 12),
-      canvasBounds.width - halfWidth - 12,
-    );
-    const estimatedHeight = 154;
-    const placeAbove = selected.y + estimatedHeight > canvasBounds.height - 12;
-    const top = placeAbove
-      ? selected.y - selected.cardHeight / 2 - 12
-      : selected.y + selected.cardHeight / 2 + 12;
-    return { width, left, top, placeAbove };
-  }, [canvasBounds.width, canvasBounds.height, selected]);
+  const detailRef = useRef<HTMLElement | null>(null);
+  const [selectedDetailLayout, setDetailLayout] = useState<(ReturnType<typeof graphDetailPosition> & { nodeId: string }) | null>(null);
+  const hasDetail = !!selectedDetailLayout;
+  useLayoutEffect(() => {
+    if (!selected) { setDetailLayout(null); return; }
+    const host = graphHostRef.current;
+    if (!host) return;
+    const root = host.closest('[data-testid="graph-panel"]');
+    if (!root) return;
+    const update = () => {
+      const node = Array.from(host.querySelectorAll<SVGGElement>('[data-graph-node-id]')).find(el => el.dataset.graphNodeId === selected.id);
+      if (!node) return;
+      const nr = node.getBoundingClientRect(), vr = host.getBoundingClientRect(), rr = root.getBoundingClientRect();
+      const headerBottom = document.querySelector('header[role="banner"]')?.getBoundingClientRect().bottom || 0;
+      const clip = { left: Math.max(0,vr.left), top:Math.max(vr.top,headerBottom,0), right:Math.min(vr.left+host.clientWidth,window.innerWidth), bottom:Math.min(vr.top+host.clientHeight,window.innerHeight) };
+      if (clip.right-clip.left<80 || clip.bottom-clip.top<80 || nr.right < clip.left || nr.left > clip.right || nr.bottom < clip.top || nr.top > clip.bottom) { setDetailLayout(null); return; }
+      const next = { ...graphDetailPosition({ left: nr.left-rr.left, top:nr.top-rr.top, width:nr.width,height:nr.height }, { left:clip.left-rr.left,top:clip.top-rr.top,width:clip.right-clip.left,height:clip.bottom-clip.top },detailRef.current?.scrollHeight || 300), nodeId:selected.id };
+      setDetailLayout(old => JSON.stringify(old) === JSON.stringify(next) ? old : next);
+    };
+    update();
+    const observer = new ResizeObserver(update); observer.observe(host);
+    if (detailRef.current) observer.observe(detailRef.current);
+    window.addEventListener('scroll', update, true); window.addEventListener('resize', update);
+    return () => { observer.disconnect(); window.removeEventListener('scroll', update, true); window.removeEventListener('resize', update); };
+  }, [selected, nodes, viewport.width, viewport.height, hasDetail]);
 
   const handleNodeClick = useCallback(
     (node: SimNode) => {
@@ -294,9 +301,12 @@ export function GraphView({ courseId, focusTerms, activeMaterialId }: GraphViewP
   }
 
   return (
-    <div role="region" aria-label={t("ui.knowledge_graph")} className="flex h-full min-h-0 flex-col overflow-hidden bg-[#f7f8f6]" data-testid="graph-panel">
+    <div role="region" aria-label={t("ui.knowledge_graph")} className="relative flex h-full min-h-0 flex-col overflow-hidden bg-[#f7f8f6]" data-testid="graph-panel">
       <div className="flex shrink-0 flex-wrap items-center justify-between gap-3 border-b border-border bg-card px-4 py-3">
-        <p className="text-sm font-semibold text-brand">知识图谱</p>
+        <div>
+          <p className="text-sm font-semibold text-brand">知识图谱</p>
+          <p className="mt-0.5 text-xs text-muted-foreground">节点百分比表示单个知识点的掌握度</p>
+        </div>
         <div className="inline-flex rounded-xl bg-muted p-1" role="tablist" aria-label="知识图谱视图">
           <button type="button" role="tab" aria-selected={false} onClick={() => setView("path")} className="rounded-lg px-3 py-2 text-sm text-muted-foreground hover:text-foreground">推荐学习路径</button>
           <button type="button" role="tab" aria-selected className="rounded-lg bg-card px-3 py-2 text-sm font-semibold shadow-sm">完整知识图谱</button>
@@ -393,6 +403,7 @@ export function GraphView({ courseId, focusTerms, activeMaterialId }: GraphViewP
           return (
           <g
             key={node.id}
+            data-graph-node-id={node.id}
             onClick={(event) => { event.stopPropagation(); handleNodeClick(node); }}
             className="cursor-pointer"
             aria-current={matchesCurrentNote ? "true" : undefined}
@@ -440,19 +451,25 @@ export function GraphView({ courseId, focusTerms, activeMaterialId }: GraphViewP
           );
         })}
       </svg>
-      {selected && selectedDetailLayout ? (
+      </div>
+      </div>
+      </div>
+      {selected && selectedDetailLayout?.nodeId === selected.id ? (
         <aside
-          className="pointer-events-auto absolute z-10 rounded-xl border border-border bg-card/95 p-3 text-xs shadow-lg backdrop-blur"
+          ref={detailRef}
+          data-placement={selectedDetailLayout.placement}
+          className="pointer-events-auto absolute z-10 min-w-0 overflow-y-auto overscroll-contain rounded-2xl border border-border bg-card p-4 text-xs shadow-lg"
           style={{
             width: selectedDetailLayout.width,
+            maxHeight: selectedDetailLayout.maxHeight,
+            overflowWrap: "anywhere",
             left: selectedDetailLayout.left,
             top: selectedDetailLayout.top,
-            transform: selectedDetailLayout.placeAbove ? "translate(-50%, -100%)" : "translateX(-50%)",
           }}
           aria-live="polite"
           data-testid="graph-node-details"
         >
-          <p className="font-semibold text-foreground">{selected.label}</p>
+          <div className="flex items-start justify-between gap-2"><p className="min-w-0 break-words text-sm font-semibold text-foreground">{selected.label}</p><button type="button" onClick={() => setSelectedId(null)} aria-label="关闭知识点详情" className="-mr-2 -mt-2 inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-lg text-muted-foreground hover:bg-muted focus-visible:outline-2">×</button></div>
           {selectedRelationships.length ? (
             <ul className="mt-1.5 space-y-1 text-muted-foreground">
               {selectedRelationships.map((relationship) => {
@@ -460,11 +477,11 @@ export function GraphView({ courseId, focusTerms, activeMaterialId }: GraphViewP
               })}
             </ul>
           ) : <p className="mt-1 text-muted-foreground">该知识点暂未建立明确的知识依赖；当前仅保留教材范围与学习进度。</p>}
+          {selected.type === "concept" ? (
+            <StudioLearningEvidence key={selected.id} courseId={courseId} knowledgePointId={selected.id} />
+          ) : null}
         </aside>
       ) : null}
-      </div>
-      </div>
-    </div>
     </div>
   );
 }
