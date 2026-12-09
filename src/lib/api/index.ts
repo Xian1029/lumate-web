@@ -252,6 +252,8 @@ export {
   listNotifications,
   markNotificationRead,
   markAllNotificationsRead,
+  deleteNotification,
+  clearNotifications,
   markTaskNotificationsRead,
 } from "./notifications";
 

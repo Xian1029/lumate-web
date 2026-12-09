@@ -40,6 +40,14 @@ export async function markAllNotificationsRead(): Promise<void> {
   await request<{ ok: boolean }>("/notifications/read-all", { method: "POST" });
 }
 
+export async function deleteNotification(id: string): Promise<void> {
+  await request<{ ok: boolean }>(`/notifications/${encodeURIComponent(id)}`, { method: "DELETE" });
+}
+
+export async function clearNotifications(): Promise<void> {
+  await request<{ ok: boolean; deleted: number }>("/notifications", { method: "DELETE" });
+}
+
 function notificationMatchesTask(notification: AppNotification, taskId: string): boolean {
   const data = notification.data;
   if (!data || typeof data !== "object") return false;

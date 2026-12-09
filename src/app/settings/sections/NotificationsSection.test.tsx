@@ -5,6 +5,8 @@ import { NotificationsSection } from "./NotificationsSection";
 const listNotifications = vi.fn();
 const markNotificationRead = vi.fn();
 const markAllNotificationsRead = vi.fn();
+const deleteNotification = vi.fn();
+const clearNotifications = vi.fn();
 const t = (key: string) => key;
 const tf = (key: string, params?: Record<string, unknown>) =>
   key === "settings.notificationsUnreadCount" ? `${params?.count ?? 0} unread` : key;
@@ -13,6 +15,8 @@ vi.mock("@/lib/api", () => ({
   listNotifications: (...args: unknown[]) => listNotifications(...args),
   markNotificationRead: (...args: unknown[]) => markNotificationRead(...args),
   markAllNotificationsRead: (...args: unknown[]) => markAllNotificationsRead(...args),
+  deleteNotification: (...args: unknown[]) => deleteNotification(...args),
+  clearNotifications: (...args: unknown[]) => clearNotifications(...args),
 }));
 
 vi.mock("@/lib/i18n-context", () => ({
@@ -85,6 +89,22 @@ describe("NotificationsSection", () => {
 
     render(<NotificationsSection />);
 
+    expect(await screen.findByText("notification.empty")).toBeInTheDocument();
+  });
+
+  it("deletes one notification and clears the remainder after confirmation", async () => {
+    listNotifications.mockResolvedValue({ unread_count: 1, notifications: [buildNotification(), buildNotification({ id: "n2", title: "Second", read: true })] });
+    deleteNotification.mockResolvedValue(undefined);
+    clearNotifications.mockResolvedValue(undefined);
+    const { user } = render(<NotificationsSection />);
+    await screen.findByText("Reminder");
+    await user.click(screen.getAllByRole("button", { name: "settings.notificationsDeleteOne" })[0]);
+    await waitFor(() => expect(deleteNotification).toHaveBeenCalledWith("n1"));
+    expect(screen.getByText("0 unread")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "settings.notificationsClearAll" }));
+    expect(screen.getByRole("alertdialog")).toBeInTheDocument();
+    await user.click(screen.getByRole("alertdialog").querySelector("button:last-child")!);
+    await waitFor(() => expect(clearNotifications).toHaveBeenCalledOnce());
     expect(await screen.findByText("notification.empty")).toBeInTheDocument();
   });
 

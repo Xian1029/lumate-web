@@ -6,6 +6,8 @@ import {
   listNotifications,
   markAllNotificationsRead,
   markNotificationRead,
+  deleteNotification,
+  clearNotifications,
   type AppNotification,
 } from "@/lib/api";
 import { useT, useTF } from "@/lib/i18n-context";
@@ -17,6 +19,7 @@ export function NotificationsSection() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [notifications, setNotifications] = useState<AppNotification[]>([]);
+  const [confirmClear, setConfirmClear] = useState(false);
   const unreadCount = useMemo(
     () => notifications.reduce((count, item) => count + (item.read ? 0 : 1), 0),
     [notifications],
@@ -58,6 +61,25 @@ export function NotificationsSection() {
     }
   }, [t]);
 
+  const handleDelete = useCallback(async (id: string) => {
+    try {
+      await deleteNotification(id);
+      setNotifications((prev) => prev.filter((n) => n.id !== id));
+    } catch {
+      setError(t("settings.notificationsDeleteFailed"));
+    }
+  }, [t]);
+
+  const handleClear = useCallback(async () => {
+    try {
+      await clearNotifications();
+      setNotifications([]);
+      setConfirmClear(false);
+    } catch {
+      setError(t("settings.notificationsDeleteFailed"));
+    }
+  }, [t]);
+
   return (
     <section data-testid="settings-notifications">
       <div className="mb-3 flex items-center justify-between gap-2">
@@ -65,12 +87,17 @@ export function NotificationsSection() {
           <h2 className="font-medium text-foreground">{t("settings.notifications")}</h2>
           <p className="text-sm text-muted-foreground">{t("settings.notificationsDescription")}</p>
         </div>
-        {unreadCount > 0 ? (
-          <Button variant="outline" size="sm" onClick={() => void handleMarkAllRead()}>
-            {t("notification.markAllRead")}
-          </Button>
-        ) : null}
+        <div className="flex flex-wrap gap-2">
+          {unreadCount > 0 ? <Button variant="outline" size="sm" onClick={() => void handleMarkAllRead()}>{t("notification.markAllRead")}</Button> : null}
+          {notifications.length > 0 ? <Button variant="outline" size="sm" onClick={() => setConfirmClear(true)}>{t("settings.notificationsClearAll")}</Button> : null}
+        </div>
       </div>
+
+      {confirmClear ? <div role="alertdialog" aria-label={t("settings.notificationsClearAll")} className="mb-3 flex flex-wrap items-center gap-2 rounded-xl border border-destructive/30 bg-destructive/5 p-3 text-sm">
+        <span className="mr-auto">{t("settings.notificationsClearConfirm")}</span>
+        <Button variant="outline" size="sm" onClick={() => setConfirmClear(false)}>{t("common.cancel")}</Button>
+        <Button variant="destructive" size="sm" onClick={() => void handleClear()}>{t("settings.notificationsClearAll")}</Button>
+      </div> : null}
 
       <p className="mb-3 text-xs text-muted-foreground">
         {tf("settings.notificationsUnreadCount", { count: unreadCount })}
@@ -113,16 +140,10 @@ export function NotificationsSection() {
                   {notificationTimeAgo(notification.created_at)}
                 </span>
               </div>
-              {!notification.read ? (
-                <Button
-                  className="mt-2"
-                  variant="outline"
-                  size="sm"
-                  onClick={() => void handleMarkRead(notification.id)}
-                >
-                  {t("settings.notificationsMarkRead")}
-                </Button>
-              ) : null}
+              <div className="mt-2 flex gap-2">
+                {!notification.read ? <Button variant="outline" size="sm" onClick={() => void handleMarkRead(notification.id)}>{t("settings.notificationsMarkRead")}</Button> : null}
+                <Button variant="ghost" size="sm" onClick={() => void handleDelete(notification.id)}>{t("settings.notificationsDeleteOne")}</Button>
+              </div>
             </article>
           ))}
         </div>
