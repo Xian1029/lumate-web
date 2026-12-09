@@ -338,7 +338,7 @@ export async function submitAnswer(problemId: string, answer: string, answerTime
     if (!normalized.explanation) missing.push("explanation");
     if (missing.length > 0) {
       console.warn(
-        "[OpenTutor Quiz submitAnswer] normalized response is missing keys:",
+        "[Lumate Quiz submitAnswer] normalized response is missing keys:",
         missing,
         "raw payload keys:",
         Object.keys(raw ?? {}),

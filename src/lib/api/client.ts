@@ -1,5 +1,5 @@
 /**
- * Core API client for OpenTutor backend.
+ * Core API client for Lumate backend.
  *
  * Simple fetch-based client. Phase 1 may upgrade to tRPC or orpc.
  */
