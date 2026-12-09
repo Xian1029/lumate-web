@@ -9,18 +9,7 @@ import {
   type AppNotification,
 } from "@/lib/api";
 import { useT, useTF } from "@/lib/i18n-context";
-
-function timeAgo(iso: string | null): string {
-  if (!iso) return "";
-  const deltaMs = Date.now() - new Date(iso).getTime();
-  const mins = Math.floor(deltaMs / 60_000);
-  if (mins < 1) return "now";
-  if (mins < 60) return `${mins}m`;
-  const hours = Math.floor(mins / 60);
-  if (hours < 24) return `${hours}h`;
-  const days = Math.floor(hours / 24);
-  return `${days}d`;
-}
+import { displayNotification, notificationTimeAgo } from "@/lib/notification-display";
 
 export function NotificationsSection() {
   const t = useT();
@@ -109,19 +98,19 @@ export function NotificationsSection() {
           {notifications.map((notification) => (
             <article
               key={notification.id}
-              className={`rounded-md border p-3 ${
+              className={`rounded-xl border p-4 ${
                 notification.read ? "border-border bg-card" : "border-primary/40 bg-primary/5"
               }`}
             >
               <div className="flex items-start justify-between gap-3">
                 <div className="min-w-0">
-                  <h3 className="truncate text-sm font-medium text-foreground">
-                    {notification.title}
+                  <h3 className="text-sm font-medium text-foreground">
+                    {displayNotification(notification).title}
                   </h3>
-                  <p className="mt-1 text-xs text-muted-foreground">{notification.body}</p>
+                  <p className="mt-1 text-xs leading-5 text-muted-foreground">{displayNotification(notification).body}</p>
                 </div>
                 <span className="shrink-0 text-[11px] text-muted-foreground">
-                  {timeAgo(notification.created_at)}
+                  {notificationTimeAgo(notification.created_at)}
                 </span>
               </div>
               {!notification.read ? (

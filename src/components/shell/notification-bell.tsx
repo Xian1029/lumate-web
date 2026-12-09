@@ -13,6 +13,7 @@ import {
 } from "@/lib/api";
 import { useT } from "@/lib/i18n-context";
 import { useChatStore } from "@/store/chat";
+import { displayNotification, notificationTimeAgo } from "@/lib/notification-display";
 
 const CHAT_ACTION_TYPES: ChatAction["action"][] = [
   "data_updated",
@@ -38,19 +39,6 @@ function parseNotificationAction(
     value: data.value != null ? String(data.value) : undefined,
     extra: data.extra != null ? String(data.extra) : undefined,
   };
-}
-
-function timeAgo(iso: string | null): string {
-  if (!iso) return "";
-  const diff = Date.now() - new Date(iso).getTime();
-  if (!Number.isFinite(diff)) return "";
-  const mins = Math.floor(diff / 60000);
-  if (mins < 1) return "刚刚";
-  if (mins < 60) return `${mins} 分钟前`;
-  const hours = Math.floor(mins / 60);
-  if (hours < 24) return `${hours} 小时前`;
-  const days = Math.floor(hours / 24);
-  return `${days} 天前`;
 }
 
 export function NotificationBell() {
@@ -169,12 +157,12 @@ export function NotificationBell() {
                       <span className="mt-1.5 size-1.5 shrink-0 rounded-full bg-primary" />
                     )}
                     <div className="flex-1 min-w-0">
-                      <p className="text-xs font-medium truncate">{n.title}</p>
+                      <p className="text-xs font-medium truncate">{displayNotification(n).title}</p>
                       <p className="text-[11px] text-muted-foreground line-clamp-2 mt-0.5">
-                        {n.body}
+                        {displayNotification(n).body}
                       </p>
                       <span className="text-[10px] text-muted-foreground/60 mt-0.5 block">
-                        {timeAgo(n.created_at)}
+                        {notificationTimeAgo(n.created_at)}
                       </span>
                       {n.category === "insight" && !!n.data?.action && (
                         <button
