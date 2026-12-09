@@ -4,6 +4,7 @@ services:
   web:
     build:
       context: .
+      pull: true
       args:
         NEXT_PUBLIC_API_URL: ${API_UPSTREAM_URL:-http://lumate-api:8000/api}
     image: lumate-web:${IMAGE_TAG:-local}
