@@ -154,6 +154,8 @@ export default function SettingsPage() {
           </div>
         </section>}
 
+        {account?.role === "super_admin" ? <section className="rounded-2xl border bg-card p-5"><h2 className="font-semibold">Studio 互动课件配对</h2><p className="mt-1 text-sm text-muted-foreground">设置客户端标识、服务地址和签名密钥，连接互动学习服务。</p><button type="button" onClick={() => router.push("/admin/studio")} className="mt-3 rounded-lg bg-brand px-4 py-2 text-sm font-semibold text-brand-foreground">管理 Studio 配对</button></section> : null}
+
         <AppearanceSection />
 
         <NotificationsSection />

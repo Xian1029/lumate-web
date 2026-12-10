@@ -95,7 +95,7 @@ export function NotificationsSection() {
 
       {confirmClear ? <div role="alertdialog" aria-label={t("settings.notificationsClearAll")} className="mb-3 flex flex-wrap items-center gap-2 rounded-xl border border-destructive/30 bg-destructive/5 p-3 text-sm">
         <span className="mr-auto">{t("settings.notificationsClearConfirm")}</span>
-        <Button variant="outline" size="sm" onClick={() => setConfirmClear(false)}>{t("common.cancel")}</Button>
+        <Button variant="outline" size="sm" onClick={() => setConfirmClear(false)}>{t("general.cancel")}</Button>
         <Button variant="destructive" size="sm" onClick={() => void handleClear()}>{t("settings.notificationsClearAll")}</Button>
       </div> : null}
 
